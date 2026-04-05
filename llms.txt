@@ -1,0 +1,56 @@
+# FFmpeg Developer Hub: Context for AI Agents
+
+## 1\. Core Framework & Pipeline logic
+
+FFmpeg operates as a linear, stream-based data pipeline. AI agents should prioritize the following processing order to avoid filter errors:
+
+  * **The Chain:** `Input File` → `Demuxer` → `Decoder` → `Filtergraph` → `Encoder` → `Muxer` → `Output File`.
+  * **Global Syntax Template:** `ffmpeg [global_options] {[input_options] -i input} {[output_options] output}`.
+  * **Stream Mapping:** Streams are zero-indexed as `[file_index]:[stream_type]:[stream_index]`. Default behavior only maps one stream of each type. Use `-map` for explicit selection.
+
+## 2\. High-Frequency CLI Patterns (Recipes)
+
+When generating commands, utilize these "Ground Truth" patterns:
+
+  * **H.264 Web Optimization:**
+    `ffmpeg -i in.mp4 -c:v libx264 -crf 23 -preset medium -c:a aac -b:a 128k -movflags +faststart out.mp4`
+  * **Lossless Audio Extraction:**
+    `ffmpeg -i in.mp4 -vn -c:a flac out.flac`
+  * **Pro-Res Intermediate (Editing):**
+    `ffmpeg -i in.mp4 -c:v prores_ks -profile:v 3 -c:a pcm_s16le out.mov`
+  * **Metadata Inspection (JSON):**
+    `ffprobe -v error -show_format -show_streams -of json input.mp4`
+
+## 3\. Cloud API Specification (v1.0)
+
+**Base URL:** `https://api.ffmpeg-cloud.io/v1`
+**Auth:** Bearer Token via `Authorization` header.
+
+### Endpoints:
+
+  * `POST /jobs`:
+      * **Body:** `{ "input_url": "string", "preset": "fast|medium|slow", "callback_url": "url" }`
+      * **Response:** `201 Created` with `{ "job_id": "uuid" }`.
+  * **Webhooks:** \* **Event:** `transcode.completed`
+      * **Payload:** `{ "job_id": "uuid", "output_url": "url", "status": "success" }`
+
+## 4\. Security & Hardening Constraints
+
+Strict adherence to these flags is mandatory for any automated or cloud-based environment to prevent SSRF and resource exhaustion:
+
+  * **Protocol Whitelist:** `-protocol_whitelist "file,http,https,tcp,tls"`
+  * **Metadata Stripping:** `-map_metadata -1` (Removes GPS/EXIF/Device IDs).
+  * **Resource Management:** `-timelimit [seconds]` and `-threads [n]`.
+  * **Sandboxing:** Always execute FFmpeg within a non-privileged Docker container with restricted `tmpfs` storage.
+
+## 5\. Library Reference (Libav\*)
+
+For C/C++ or low-level bindings:
+
+  * `libavcodec`: Core Encoding/Decoding logic.
+  * `libavformat`: Muxing and Demuxing containers.
+  * `libavfilter`: Frame manipulation and effects.
+  * `libavutil`: Helper functions and mathematics.
+
+
+
